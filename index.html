@@ -79,7 +79,7 @@
     aspect-ratio: 4/3;
     border: 1px solid var(--border);
   }
-  video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
   #localVideo.mirrored { transform: scaleX(-1); }
   .label {
     position: absolute; bottom: 6px; left: 8px;
@@ -189,15 +189,13 @@
     opacity: 0;
     pointer-events: none;
   }
-  /* Main (non-pip) video fills the screen edge-to-edge in fullscreen,
-     cropping evenly on the long edge if the video's aspect ratio doesn't
-     match the screen — same behavior as Zoom/Meet/FaceTime. (Previously
-     used object-fit:contain to avoid any cropping, but that letterboxes
-     with visible black bars whenever the aspect ratio doesn't match,
-     which looks like a small floating box rather than a full-screen call.) */
-  .call-stage.is-fullscreen .video-wrap:last-child video {
-    object-fit: cover;
-  }
+  /* The main video's object-fit:contain (set globally above) applies here
+     too — preserves the actual captured aspect ratio (portrait phone video
+     pillarboxes with black bars on a landscape screen, same as WhatsApp/
+     FaceTime) instead of cropping or stretching it. The earlier "square
+     box" artifact was actually caused by capture being forced into a
+     landscape shape regardless of phone orientation — fixed at the source
+     in client.js, not by cropping the result here. */
 
   .header-row {
     display: flex;

@@ -80,6 +80,20 @@ const CAPTURE = {
   fps: 30,
 };
 
+// CAPTURE.width/height above is a landscape shape (1280x720). Requesting
+// that literally, unconditionally, forces every capture into landscape
+// even when a phone is held upright — the camera then delivers a
+// horizontally-squeezed frame that doesn't match what's actually in front
+// of it. WhatsApp/FaceTime capture in whatever orientation the phone is
+// actually held; this does the same by swapping width/height when the
+// device is currently in portrait.
+function getOrientationAwareCaptureSize() {
+  const isPortrait = window.matchMedia('(orientation: portrait)').matches;
+  return isPortrait
+    ? { width: CAPTURE.height, height: CAPTURE.width }
+    : { width: CAPTURE.width, height: CAPTURE.height };
+}
+
 const CONFIG = {
   // Your deployed signaling server (Render). Update this if you redeploy
   // to a different host.
@@ -695,6 +709,7 @@ let facingMode = 'user'; // 'user' = front camera, 'environment' = back camera
 let switchingCamera = false;
 
 async function getLocalMedia() {
+  const dims = getOrientationAwareCaptureSize();
   const constraints = {
     audio: {
       echoCancellation: true,
@@ -704,8 +719,8 @@ async function getLocalMedia() {
     },
     video: {
       facingMode: { ideal: facingMode },
-      width: { ideal: CAPTURE.width },
-      height: { ideal: CAPTURE.height },
+      width: { ideal: dims.width },
+      height: { ideal: dims.height },
       frameRate: { ideal: CAPTURE.fps, max: CAPTURE.fps },
     },
   };
@@ -754,12 +769,13 @@ async function switchCamera() {
     // `exact` (not `ideal`) so this either genuinely switches cameras or
     // fails honestly — `ideal` lets the browser silently keep the current
     // camera, which caused the mirror to flip without the camera changing.
+    const switchDims = getOrientationAwareCaptureSize();
     const newStream = await navigator.mediaDevices.getUserMedia({
       audio: false,
       video: {
         facingMode: { exact: newFacingMode },
-        width: { ideal: CAPTURE.width },
-        height: { ideal: CAPTURE.height },
+        width: { ideal: switchDims.width },
+        height: { ideal: switchDims.height },
         frameRate: { ideal: CAPTURE.fps, max: CAPTURE.fps },
       },
     });
@@ -793,12 +809,13 @@ async function switchCamera() {
     const hasLiveVideo = localStream.getVideoTracks().some((t) => t.readyState === 'live');
     if (!hasLiveVideo) {
       try {
+        const restoreDims = getOrientationAwareCaptureSize();
         const restored = await navigator.mediaDevices.getUserMedia({
           audio: false,
           video: {
             facingMode: { ideal: facingMode },
-            width: { ideal: CAPTURE.width },
-            height: { ideal: CAPTURE.height },
+            width: { ideal: restoreDims.width },
+            height: { ideal: restoreDims.height },
             frameRate: { ideal: CAPTURE.fps, max: CAPTURE.fps },
           },
         });
@@ -824,6 +841,20 @@ async function switchCamera() {
 }
 
 els.switchCamBtn.addEventListener('click', switchCamera);
+
+// If the phone is rotated mid-call, adjust the live capture to match —
+// otherwise the orientation would only be correct at the moment you
+// joined and stay wrong (or get stretched) for the rest of the call.
+window.matchMedia('(orientation: portrait)').addEventListener('change', () => {
+  if (!localStream) return;
+  const track = localStream.getVideoTracks()[0];
+  if (!track) return;
+  const dims = getOrientationAwareCaptureSize();
+  track.applyConstraints({
+    width: { ideal: dims.width },
+    height: { ideal: dims.height },
+  }).catch(() => {});
+});
 
 els.advancedToggle.addEventListener('click', () => {
   const showing = els.advancedPanel.style.display !== 'none';
