@@ -112,12 +112,6 @@
     width: 100%;
     max-width: 720px;
     margin: 4px 0 16px;
-    position: relative;
-  }
-  @media (max-width: 420px) {
-    .controls-bar { gap: 8px; }
-    .ctrl-btn { width: 46px; height: 46px; }
-    .ctrl-btn svg { width: 19px; height: 19px; }
   }
   .ctrl-btn {
     width: 52px; height: 52px;
@@ -128,7 +122,6 @@
     cursor: pointer;
     transition: background 0.15s, transform 0.1s;
     padding: 0;
-    flex-shrink: 0;
   }
   .ctrl-btn:hover:not(:disabled) { background: #23272f; }
   .ctrl-btn:active:not(:disabled) { transform: scale(0.94); }
@@ -215,126 +208,7 @@
     height: 32px;
     width: auto;
     object-fit: contain;
-  }  .chat-panel {
-    display: none;
-    flex-direction: column;
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    width: 280px;
-    max-width: calc(100% - 24px);
-    height: 380px;
-    max-height: calc(100% - 24px);
-    background: rgba(15, 17, 21, 0.94);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    backdrop-filter: blur(6px);
-    z-index: 20;
-    overflow: hidden;
   }
-  .chat-panel.open { display: flex; }
-  .chat-header {
-    padding: 10px 12px;
-    border-bottom: 1px solid var(--border);
-    font-size: 13px;
-    font-weight: 600;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-shrink: 0;
-  }
-  .chat-header button {
-    background: none;
-    border: none;
-    color: var(--muted);
-    font-size: 15px;
-    padding: 2px 6px;
-    cursor: pointer;
-  }
-  .chat-messages {
-    flex: 1;
-    overflow-y: auto;
-    padding: 10px 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    font-size: 13px;
-  }
-  .chat-msg {
-    max-width: 85%;
-    padding: 6px 10px;
-    border-radius: 12px;
-    line-height: 1.35;
-    word-wrap: break-word;
-  }
-  .chat-msg.me { align-self: flex-end; background: var(--accent); color: white; border-bottom-right-radius: 4px; }
-  .chat-msg.them { align-self: flex-start; background: #23272f; color: var(--text); border-bottom-left-radius: 4px; }
-  .chat-msg.system { align-self: center; color: var(--muted); font-size: 11px; background: none; padding: 2px; }
-  .chat-input-row {
-    display: flex;
-    gap: 6px;
-    padding: 10px;
-    border-top: 1px solid var(--border);
-    flex-shrink: 0;
-  }
-  .chat-input-row input {
-    flex: 1;
-    background: #0c0e12;
-    border: 1px solid var(--border);
-    color: var(--text);
-    padding: 8px 10px;
-    border-radius: 8px;
-    font-size: 13px;
-    min-width: 0;
-  }
-  .chat-input-row button {
-    padding: 8px 14px;
-    font-size: 13px;
-  }
-  .chat-typing {
-    padding: 2px 12px 8px;
-    font-size: 12px;
-    color: var(--muted);
-    font-style: italic;
-    flex-shrink: 0;
-  }
-
-  .more-menu {
-    display: none;
-    flex-direction: column;
-    position: absolute;
-    bottom: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-    margin-bottom: 10px;
-    background: rgba(15, 17, 21, 0.96);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 6px;
-    min-width: 190px;
-    z-index: 30;
-    backdrop-filter: blur(6px);
-  }
-  .more-menu.open { display: flex; }
-  .more-menu-item {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 10px 12px;
-    border-radius: 8px;
-    background: none;
-    border: none;
-    color: var(--text);
-    font-size: 13px;
-    cursor: pointer;
-    width: 100%;
-    text-align: left;
-  }
-  .more-menu-item:hover:not(:disabled) { background: #23272f; }
-  .more-menu-item:disabled { opacity: 0.4; cursor: not-allowed; }
-  .more-menu-item svg { width: 18px; height: 18px; stroke: var(--text); fill: none; flex-shrink: 0; }
-  .more-menu-item.off { color: var(--bad); }
-  .more-menu-item.off svg { stroke: var(--bad); }
 </style>
 </head>
 <body>
@@ -393,56 +267,36 @@
       </svg>
     </button>
 
-    <button class="ctrl-btn" id="chatBtn" disabled title="Chat" style="position:relative;">
+    <button class="ctrl-btn" id="fullscreenBtn" disabled title="Full screen">
+      <svg id="fsIconEnter" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 3H5a2 2 0 0 0-2 2v3"/>
+        <path d="M21 8V5a2 2 0 0 0-2-2h-3"/>
+        <path d="M3 16v3a2 2 0 0 0 2 2h3"/>
+        <path d="M16 21h3a2 2 0 0 0 2-2v-3"/>
+      </svg>
+      <svg id="fsIconExit" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+        <path d="M8 3v3a2 2 0 0 1-2 2H3"/>
+        <path d="M21 8h-3a2 2 0 0 1-2-2V3"/>
+        <path d="M3 16h3a2 2 0 0 1 2 2v3"/>
+        <path d="M16 21v-3a2 2 0 0 1 2-2h3"/>
+      </svg>
+    </button>
+
+    <button class="ctrl-btn" id="pipBtn" disabled title="Picture-in-picture">
       <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
-      </svg>
-      <span id="chatBadge" style="display:none; position:absolute; top:2px; right:2px; background:var(--bad); color:white; font-size:10px; min-width:16px; height:16px; border-radius:8px; align-items:center; justify-content:center; padding:0 3px; line-height:1;">0</span>
-    </button>
-
-    <button class="ctrl-btn" id="moreBtn" disabled title="More options" style="position:relative;">
-      <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="var(--text)" stroke="none">
-        <circle cx="12" cy="5" r="1.8"/>
-        <circle cx="12" cy="12" r="1.8"/>
-        <circle cx="12" cy="19" r="1.8"/>
+        <rect x="2" y="4" width="20" height="16" rx="2"/>
+        <rect x="12" y="12" width="8" height="6" rx="1" fill="var(--text)" stroke="none"/>
       </svg>
     </button>
 
-    <div class="more-menu" id="moreMenu">
-      <button class="more-menu-item" id="fullscreenBtn" title="Full screen">
-        <svg id="fsIconEnter" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M8 3H5a2 2 0 0 0-2 2v3"/>
-          <path d="M21 8V5a2 2 0 0 0-2-2h-3"/>
-          <path d="M3 16v3a2 2 0 0 0 2 2h3"/>
-          <path d="M16 21h3a2 2 0 0 0 2-2v-3"/>
-        </svg>
-        <svg id="fsIconExit" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none">
-          <path d="M8 3v3a2 2 0 0 1-2 2H3"/>
-          <path d="M21 8h-3a2 2 0 0 1-2-2V3"/>
-          <path d="M3 16h3a2 2 0 0 1 2 2v3"/>
-          <path d="M16 21v-3a2 2 0 0 1 2-2h3"/>
-        </svg>
-        <span id="fsMenuLabel">Full screen</span>
-      </button>
-
-      <button class="more-menu-item" id="pipBtn" title="Picture-in-picture">
-        <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="2" y="4" width="20" height="16" rx="2"/>
-          <rect x="12" y="12" width="8" height="6" rx="1" fill="var(--text)" stroke="none"/>
-        </svg>
-        <span>Picture-in-picture</span>
-      </button>
-
-      <button class="more-menu-item" id="switchCamBtn" title="Switch camera" style="display:none">
-        <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M17 2l4 4-4 4"/>
-          <path d="M21 6H8a5 5 0 0 0-5 5"/>
-          <path d="M7 22l-4-4 4-4"/>
-          <path d="M3 18h13a5 5 0 0 0 5-5"/>
-        </svg>
-        <span>Switch camera</span>
-      </button>
-    </div>
+    <button class="ctrl-btn" id="switchCamBtn" disabled title="Switch camera" style="display:none">
+      <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M17 2l4 4-4 4"/>
+        <path d="M21 6H8a5 5 0 0 0-5 5"/>
+        <path d="M7 22l-4-4 4-4"/>
+        <path d="M3 18h13a5 5 0 0 0 5-5"/>
+      </svg>
+    </button>
 
     <button class="ctrl-btn leave-btn" id="leaveBtn" disabled title="Leave call">
       <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -450,19 +304,6 @@
         <line x1="2" y1="2" x2="22" y2="22"/>
       </svg>
     </button>
-  </div>
-
-  <div class="chat-panel" id="chatPanel">
-    <div class="chat-header">
-      <span>Chat</span>
-      <button id="chatCloseBtn" title="Close chat">✕</button>
-    </div>
-    <div class="chat-messages" id="chatMessages"></div>
-    <div class="chat-typing" id="chatTypingIndicator" style="display:none;">typing…</div>
-    <div class="chat-input-row">
-      <input type="text" id="chatInput" placeholder="Message…" maxlength="500" />
-      <button id="chatSendBtn">Send</button>
-    </div>
   </div>
 </div>
 

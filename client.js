@@ -25,17 +25,6 @@ const els = {
   leaveBtn: $('leaveBtn'),
   advancedToggle: $('advancedToggle'),
   advancedPanel: $('advancedPanel'),
-  chatBtn: $('chatBtn'),
-  chatBadge: $('chatBadge'),
-  chatPanel: $('chatPanel'),
-  chatMessages: $('chatMessages'),
-  chatInput: $('chatInput'),
-  chatSendBtn: $('chatSendBtn'),
-  chatCloseBtn: $('chatCloseBtn'),
-  chatTypingIndicator: $('chatTypingIndicator'),
-  moreBtn: $('moreBtn'),
-  moreMenu: $('moreMenu'),
-  fsMenuLabel: $('fsMenuLabel'),
   permBtn: $('permBtn'),
   banner: $('banner'),
   localVideo: $('localVideo'),
@@ -197,7 +186,6 @@ function connectSignaling() {
       case 'ready':
         await ensurePeerConnection();
         if (role === 'offerer') await makeOffer();
-        addChatMessage('Connected — chat works even if the call struggles.', 'system');
         break;
 
       case 'offer':
@@ -217,17 +205,6 @@ function connectSignaling() {
         if (msg.candidate) {
           try { await pc.addIceCandidate(msg.candidate); } catch (e) { /* ignore */ }
         }
-        break;
-
-      case 'chat':
-        if (typeof msg.text === 'string' && msg.text.trim()) {
-          showTypingIndicator(false);
-          addChatMessage(msg.text, 'them');
-        }
-        break;
-
-      case 'typing':
-        showTypingIndicator(!!msg.typing);
         break;
 
       case 'peer-left':
@@ -560,7 +537,6 @@ function applyFullscreenVisual(isFs) {
   els.fsIconEnter.style.display = isFs ? 'none' : '';
   els.fsIconExit.style.display = isFs ? '' : 'none';
   els.fullscreenBtn.title = isFs ? 'Exit full screen' : 'Full screen';
-  els.fsMenuLabel.textContent = isFs ? 'Exit full screen' : 'Full screen';
   if (isFs) {
     armControlsAutoHide();
   } else {
@@ -707,8 +683,6 @@ function setInCallControlsEnabled(enabled) {
   els.fullscreenBtn.disabled = !enabled;
   els.pipBtn.disabled = !enabled;
   els.switchCamBtn.disabled = !enabled;
-  els.chatBtn.disabled = !enabled;
-  els.moreBtn.disabled = !enabled;
   els.leaveBtn.disabled = !enabled;
 }
 
@@ -888,135 +862,6 @@ els.advancedToggle.addEventListener('click', () => {
   els.advancedToggle.textContent = showing ? 'Connection info' : 'Hide connection info';
 });
 
-// ---------------------------------------------------------------------
-// Chat — sent over the signaling WebSocket (not a WebRTC data channel).
-// That's deliberate: the signaling connection already reconnects on its
-// own with backoff and is independent of the peer connection's state, so
-// messages can still get through during exactly the kind of unstable
-// network / struggling video conditions this was built for.
-// ---------------------------------------------------------------------
-let chatUnread = 0;
-
-function addChatMessage(text, kind) {
-  const el = document.createElement('div');
-  el.className = 'chat-msg ' + kind;
-  el.textContent = text; // textContent, never innerHTML — no HTML injection from the other peer
-  els.chatMessages.appendChild(el);
-  els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
-
-  if (kind === 'them' && !els.chatPanel.classList.contains('open')) {
-    chatUnread++;
-    els.chatBadge.textContent = String(chatUnread);
-    els.chatBadge.style.display = 'flex';
-  }
-}
-
-function toggleChat() {
-  const open = els.chatPanel.classList.toggle('open');
-  if (open) {
-    chatUnread = 0;
-    els.chatBadge.style.display = 'none';
-    els.chatInput.focus();
-  }
-}
-
-function sendChatMessage() {
-  const text = els.chatInput.value.trim();
-  if (!text) return;
-  if (!ws || ws.readyState !== WebSocket.OPEN) {
-    addChatMessage('Not connected — message not sent.', 'system');
-    return;
-  }
-  stopSendingTyping();
-  wsSend({ type: 'chat', text });
-  addChatMessage(text, 'me');
-  els.chatInput.value = '';
-}
-
-function resetChat() {
-  els.chatMessages.innerHTML = '';
-  els.chatPanel.classList.remove('open');
-  chatUnread = 0;
-  els.chatBadge.style.display = 'none';
-  clearTimeout(typingSendTimer);
-  clearTimeout(typingReceivedTimer);
-  typingSentState = false;
-  els.chatTypingIndicator.style.display = 'none';
-}
-
-els.chatBtn.addEventListener('click', toggleChat);
-els.chatCloseBtn.addEventListener('click', toggleChat);
-els.chatSendBtn.addEventListener('click', sendChatMessage);
-els.chatInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') sendChatMessage();
-});
-
-// ---------------------------------------------------------------------
-// Typing indicator — same signaling channel as chat, same reasoning:
-// works independently of the call's own connection health.
-// ---------------------------------------------------------------------
-let typingSentState = false;
-let typingSendTimer = null;
-let typingReceivedTimer = null;
-
-els.chatInput.addEventListener('input', () => {
-  if (!typingSentState) {
-    typingSentState = true;
-    wsSend({ type: 'typing', typing: true });
-  }
-  clearTimeout(typingSendTimer);
-  typingSendTimer = setTimeout(() => {
-    typingSentState = false;
-    wsSend({ type: 'typing', typing: false });
-  }, 2000);
-});
-
-function stopSendingTyping() {
-  clearTimeout(typingSendTimer);
-  if (typingSentState) {
-    typingSentState = false;
-    wsSend({ type: 'typing', typing: false });
-  }
-}
-
-function showTypingIndicator(isTyping) {
-  clearTimeout(typingReceivedTimer);
-  els.chatTypingIndicator.style.display = isTyping ? '' : 'none';
-  if (isTyping) {
-    // Failsafe in case a 'stop typing' message is ever lost — don't leave
-    // the indicator stuck on forever.
-    typingReceivedTimer = setTimeout(() => {
-      els.chatTypingIndicator.style.display = 'none';
-    }, 4000);
-  }
-}
-
-// ---------------------------------------------------------------------
-// "More" options popover — fullscreen / picture-in-picture / switch
-// camera live inside here instead of the main bar, so the main row (mic,
-// camera, chat, more, leave) stays short enough to actually fit on a
-// phone screen instead of overflowing off the edge.
-// ---------------------------------------------------------------------
-function closeMoreMenu() {
-  els.moreMenu.classList.remove('open');
-}
-
-els.moreBtn.addEventListener('click', (e) => {
-  e.stopPropagation();
-  els.moreMenu.classList.toggle('open');
-});
-
-// Any tap on an item inside the menu closes it afterward (the item's own
-// handler — toggleFullscreen/togglePiP/switchCamera — already ran first,
-// since it's bound directly on the button and fires before this bubbles up).
-els.moreMenu.addEventListener('click', () => closeMoreMenu());
-
-document.addEventListener('click', (e) => {
-  if (!els.moreMenu.classList.contains('open')) return;
-  if (els.moreBtn.contains(e.target) || els.moreMenu.contains(e.target)) return;
-  closeMoreMenu();
-});
-
 // Some browsers (particularly iOS Safari, and Chrome in certain embedded
 // webviews) don't reliably show the permission prompt automatically, or
 // silently fail if the request isn't tied directly to a user tap. This
@@ -1086,7 +931,6 @@ function leaveCall(bannerMessage) {
   els.leaveBtn.disabled = true;
   setInCallControlsEnabled(false);
   resetControlsUI();
-  resetChat();
   mediaReady = false;
   els.permBtn.disabled = false;
   els.permBtn.textContent = 'Allow camera & microphone';
