@@ -32,6 +32,10 @@ const els = {
   chatInput: $('chatInput'),
   chatSendBtn: $('chatSendBtn'),
   chatCloseBtn: $('chatCloseBtn'),
+  chatTypingIndicator: $('chatTypingIndicator'),
+  moreBtn: $('moreBtn'),
+  moreMenu: $('moreMenu'),
+  fsMenuLabel: $('fsMenuLabel'),
   permBtn: $('permBtn'),
   banner: $('banner'),
   localVideo: $('localVideo'),
@@ -217,8 +221,13 @@ function connectSignaling() {
 
       case 'chat':
         if (typeof msg.text === 'string' && msg.text.trim()) {
+          showTypingIndicator(false);
           addChatMessage(msg.text, 'them');
         }
+        break;
+
+      case 'typing':
+        showTypingIndicator(!!msg.typing);
         break;
 
       case 'peer-left':
@@ -551,6 +560,7 @@ function applyFullscreenVisual(isFs) {
   els.fsIconEnter.style.display = isFs ? 'none' : '';
   els.fsIconExit.style.display = isFs ? '' : 'none';
   els.fullscreenBtn.title = isFs ? 'Exit full screen' : 'Full screen';
+  els.fsMenuLabel.textContent = isFs ? 'Exit full screen' : 'Full screen';
   if (isFs) {
     armControlsAutoHide();
   } else {
@@ -698,6 +708,7 @@ function setInCallControlsEnabled(enabled) {
   els.pipBtn.disabled = !enabled;
   els.switchCamBtn.disabled = !enabled;
   els.chatBtn.disabled = !enabled;
+  els.moreBtn.disabled = !enabled;
   els.leaveBtn.disabled = !enabled;
 }
 
@@ -916,6 +927,7 @@ function sendChatMessage() {
     addChatMessage('Not connected — message not sent.', 'system');
     return;
   }
+  stopSendingTyping();
   wsSend({ type: 'chat', text });
   addChatMessage(text, 'me');
   els.chatInput.value = '';
@@ -926,6 +938,10 @@ function resetChat() {
   els.chatPanel.classList.remove('open');
   chatUnread = 0;
   els.chatBadge.style.display = 'none';
+  clearTimeout(typingSendTimer);
+  clearTimeout(typingReceivedTimer);
+  typingSentState = false;
+  els.chatTypingIndicator.style.display = 'none';
 }
 
 els.chatBtn.addEventListener('click', toggleChat);
@@ -933,6 +949,72 @@ els.chatCloseBtn.addEventListener('click', toggleChat);
 els.chatSendBtn.addEventListener('click', sendChatMessage);
 els.chatInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') sendChatMessage();
+});
+
+// ---------------------------------------------------------------------
+// Typing indicator — same signaling channel as chat, same reasoning:
+// works independently of the call's own connection health.
+// ---------------------------------------------------------------------
+let typingSentState = false;
+let typingSendTimer = null;
+let typingReceivedTimer = null;
+
+els.chatInput.addEventListener('input', () => {
+  if (!typingSentState) {
+    typingSentState = true;
+    wsSend({ type: 'typing', typing: true });
+  }
+  clearTimeout(typingSendTimer);
+  typingSendTimer = setTimeout(() => {
+    typingSentState = false;
+    wsSend({ type: 'typing', typing: false });
+  }, 2000);
+});
+
+function stopSendingTyping() {
+  clearTimeout(typingSendTimer);
+  if (typingSentState) {
+    typingSentState = false;
+    wsSend({ type: 'typing', typing: false });
+  }
+}
+
+function showTypingIndicator(isTyping) {
+  clearTimeout(typingReceivedTimer);
+  els.chatTypingIndicator.style.display = isTyping ? '' : 'none';
+  if (isTyping) {
+    // Failsafe in case a 'stop typing' message is ever lost — don't leave
+    // the indicator stuck on forever.
+    typingReceivedTimer = setTimeout(() => {
+      els.chatTypingIndicator.style.display = 'none';
+    }, 4000);
+  }
+}
+
+// ---------------------------------------------------------------------
+// "More" options popover — fullscreen / picture-in-picture / switch
+// camera live inside here instead of the main bar, so the main row (mic,
+// camera, chat, more, leave) stays short enough to actually fit on a
+// phone screen instead of overflowing off the edge.
+// ---------------------------------------------------------------------
+function closeMoreMenu() {
+  els.moreMenu.classList.remove('open');
+}
+
+els.moreBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  els.moreMenu.classList.toggle('open');
+});
+
+// Any tap on an item inside the menu closes it afterward (the item's own
+// handler — toggleFullscreen/togglePiP/switchCamera — already ran first,
+// since it's bound directly on the button and fires before this bubbles up).
+els.moreMenu.addEventListener('click', () => closeMoreMenu());
+
+document.addEventListener('click', (e) => {
+  if (!els.moreMenu.classList.contains('open')) return;
+  if (els.moreBtn.contains(e.target) || els.moreMenu.contains(e.target)) return;
+  closeMoreMenu();
 });
 
 // Some browsers (particularly iOS Safari, and Chrome in certain embedded
