@@ -25,6 +25,13 @@ const els = {
   leaveBtn: $('leaveBtn'),
   advancedToggle: $('advancedToggle'),
   advancedPanel: $('advancedPanel'),
+  chatBtn: $('chatBtn'),
+  chatBadge: $('chatBadge'),
+  chatPanel: $('chatPanel'),
+  chatMessages: $('chatMessages'),
+  chatInput: $('chatInput'),
+  chatSendBtn: $('chatSendBtn'),
+  chatCloseBtn: $('chatCloseBtn'),
   permBtn: $('permBtn'),
   banner: $('banner'),
   localVideo: $('localVideo'),
@@ -186,6 +193,7 @@ function connectSignaling() {
       case 'ready':
         await ensurePeerConnection();
         if (role === 'offerer') await makeOffer();
+        addChatMessage('Connected — chat works even if the call struggles.', 'system');
         break;
 
       case 'offer':
@@ -204,6 +212,12 @@ function connectSignaling() {
       case 'ice-candidate':
         if (msg.candidate) {
           try { await pc.addIceCandidate(msg.candidate); } catch (e) { /* ignore */ }
+        }
+        break;
+
+      case 'chat':
+        if (typeof msg.text === 'string' && msg.text.trim()) {
+          addChatMessage(msg.text, 'them');
         }
         break;
 
@@ -683,6 +697,7 @@ function setInCallControlsEnabled(enabled) {
   els.fullscreenBtn.disabled = !enabled;
   els.pipBtn.disabled = !enabled;
   els.switchCamBtn.disabled = !enabled;
+  els.chatBtn.disabled = !enabled;
   els.leaveBtn.disabled = !enabled;
 }
 
@@ -862,6 +877,64 @@ els.advancedToggle.addEventListener('click', () => {
   els.advancedToggle.textContent = showing ? 'Connection info' : 'Hide connection info';
 });
 
+// ---------------------------------------------------------------------
+// Chat — sent over the signaling WebSocket (not a WebRTC data channel).
+// That's deliberate: the signaling connection already reconnects on its
+// own with backoff and is independent of the peer connection's state, so
+// messages can still get through during exactly the kind of unstable
+// network / struggling video conditions this was built for.
+// ---------------------------------------------------------------------
+let chatUnread = 0;
+
+function addChatMessage(text, kind) {
+  const el = document.createElement('div');
+  el.className = 'chat-msg ' + kind;
+  el.textContent = text; // textContent, never innerHTML — no HTML injection from the other peer
+  els.chatMessages.appendChild(el);
+  els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+
+  if (kind === 'them' && !els.chatPanel.classList.contains('open')) {
+    chatUnread++;
+    els.chatBadge.textContent = String(chatUnread);
+    els.chatBadge.style.display = 'flex';
+  }
+}
+
+function toggleChat() {
+  const open = els.chatPanel.classList.toggle('open');
+  if (open) {
+    chatUnread = 0;
+    els.chatBadge.style.display = 'none';
+    els.chatInput.focus();
+  }
+}
+
+function sendChatMessage() {
+  const text = els.chatInput.value.trim();
+  if (!text) return;
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    addChatMessage('Not connected — message not sent.', 'system');
+    return;
+  }
+  wsSend({ type: 'chat', text });
+  addChatMessage(text, 'me');
+  els.chatInput.value = '';
+}
+
+function resetChat() {
+  els.chatMessages.innerHTML = '';
+  els.chatPanel.classList.remove('open');
+  chatUnread = 0;
+  els.chatBadge.style.display = 'none';
+}
+
+els.chatBtn.addEventListener('click', toggleChat);
+els.chatCloseBtn.addEventListener('click', toggleChat);
+els.chatSendBtn.addEventListener('click', sendChatMessage);
+els.chatInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') sendChatMessage();
+});
+
 // Some browsers (particularly iOS Safari, and Chrome in certain embedded
 // webviews) don't reliably show the permission prompt automatically, or
 // silently fail if the request isn't tied directly to a user tap. This
@@ -931,6 +1004,7 @@ function leaveCall(bannerMessage) {
   els.leaveBtn.disabled = true;
   setInCallControlsEnabled(false);
   resetControlsUI();
+  resetChat();
   mediaReady = false;
   els.permBtn.disabled = false;
   els.permBtn.textContent = 'Allow camera & microphone';
