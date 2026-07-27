@@ -76,8 +76,12 @@
     background: #000;
     border-radius: 10px;
     overflow: hidden;
-    aspect-ratio: 4/3;
+    aspect-ratio: auto;
+    min-height: 200px;
     border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
   /* The remote video's container adapts to the actual incoming video's
      aspect ratio (portrait from a phone → tall container, landscape from
@@ -86,8 +90,11 @@
   .video-wrap.remote-wrap {
     aspect-ratio: auto;
     min-height: 200px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
-  video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
+  video { width: 100%; height: auto; max-height: 100%; object-fit: contain; display: block; background: #000; }
   #localVideo.mirrored { transform: scaleX(-1); }
   .label {
     position: absolute; bottom: 6px; left: 8px;
