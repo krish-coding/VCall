@@ -140,7 +140,22 @@ function drawCanvasFrame() {
   if (!canvasDrawing) return;
   if (els.localVideo.readyState >= 2 && els.localVideo.videoWidth) {
     syncCanvasSize();
-    captureCtx.drawImage(els.localVideo, 0, 0, captureCanvas.width, captureCanvas.height);
+    // ctx.drawImage() reads the raw video frame data, NOT the CSS-
+    // transformed visual — so the scaleX(-1) mirror on #localVideo for
+    // self-preview has zero effect here.  Front cameras physically
+    // produce a horizontally-flipped image (sensor-level mirror); the
+    // browser's CSS transform only fixes that for on-screen display.
+    // Without this canvas-level flip the remote peer sees a mirrored
+    // view (text/signs backwards, movements reversed).
+    if (facingMode === 'user') {
+      captureCtx.save();
+      captureCtx.translate(captureCanvas.width, 0);
+      captureCtx.scale(-1, 1);
+      captureCtx.drawImage(els.localVideo, 0, 0, captureCanvas.width, captureCanvas.height);
+      captureCtx.restore();
+    } else {
+      captureCtx.drawImage(els.localVideo, 0, 0, captureCanvas.width, captureCanvas.height);
+    }
   }
   canvasRafId = requestAnimationFrame(drawCanvasFrame);
 }
@@ -342,6 +357,21 @@ async function ensurePeerConnection() {
   pc.ontrack = (e) => {
     els.remoteVideo.srcObject = e.streams[0];
   };
+
+  // Update the remote video container's aspect ratio to match the actual
+  // incoming video dimensions — portrait phone video gets a tall container,
+  // landscape laptop video gets a wide container. Without this, the fixed
+  // container shape either squashes or letter-boxes the video incorrectly.
+  els.remoteVideo.addEventListener('resize', () => {
+    const w = els.remoteVideo.videoWidth;
+    const h = els.remoteVideo.videoHeight;
+    if (w && h) {
+      const remoteWrap = document.getElementById('remoteWrap');
+      if (remoteWrap) {
+        remoteWrap.style.aspectRatio = `${w} / ${h}`;
+      }
+    }
+  });
 
   pc.oniceconnectionstatechange = () => {
     const state = pc.iceConnectionState;
@@ -942,6 +972,9 @@ els.switchCamBtn.addEventListener('click', switchCamera);
 // If the phone is rotated mid-call, adjust the live capture to match —
 // otherwise the orientation would only be correct at the moment you
 // joined and stay wrong (or get stretched) for the rest of the call.
+// Also recreate the canvas stream so the new dimensions propagate to
+// the peer connection — captureStream() locks to the canvas size at
+// creation time and won't follow later canvas resizes on its own.
 window.matchMedia('(orientation: portrait)').addEventListener('change', () => {
   if (!localStream) return;
   const track = localStream.getVideoTracks()[0];
@@ -950,6 +983,20 @@ window.matchMedia('(orientation: portrait)').addEventListener('change', () => {
   track.applyConstraints({
     width: { ideal: dims.width },
     height: { ideal: dims.height },
+  }).then(() => {
+    // Force a new canvas stream with the updated dimensions so the
+    // peer connection picks up the orientation change.
+    if (canvasStreamObj && pc) {
+      canvasStreamObj = null; // next getOutgoingVideoTrack() will recreate
+      syncCanvasSize();
+      canvasStreamObj = captureCanvas.captureStream(CAPTURE.fps);
+      const newCanvasTrack = canvasStreamObj.getVideoTracks()[0];
+      pc.getSenders().forEach((sender) => {
+        if (sender.track && sender.track.kind === 'video') {
+          sender.replaceTrack(newCanvasTrack).catch(() => {});
+        }
+      });
+    }
   }).catch(() => {});
 });
 
@@ -1154,6 +1201,8 @@ function leaveCall(bannerMessage) {
   if (localStream) { localStream.getTracks().forEach((t) => t.stop()); localStream = null; }
   els.localVideo.srcObject = null;
   els.remoteVideo.srcObject = null;
+  const remoteWrap = document.getElementById('remoteWrap');
+  if (remoteWrap) remoteWrap.style.aspectRatio = '';
   els.joinBtn.disabled = false;
   els.leaveBtn.disabled = true;
   setInCallControlsEnabled(false);

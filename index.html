@@ -79,6 +79,14 @@
     aspect-ratio: 4/3;
     border: 1px solid var(--border);
   }
+  /* The remote video's container adapts to the actual incoming video's
+     aspect ratio (portrait from a phone → tall container, landscape from
+     a laptop → wide container) instead of forcing 4/3 which squashes
+     portrait video into a horizontal shape. */
+  .video-wrap.remote-wrap {
+    aspect-ratio: auto;
+    min-height: 200px;
+  }
   video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
   #localVideo.mirrored { transform: scaleX(-1); }
   .label {
@@ -357,7 +365,7 @@
       <video id="localVideo" autoplay muted playsinline></video>
       <div class="label">You</div>
     </div>
-    <div class="video-wrap">
+    <div class="video-wrap remote-wrap" id="remoteWrap">
       <video id="remoteVideo" autoplay playsinline autopictureinpicture></video>
       <div class="label"><span class="status-dot" id="connDot"></span><span id="connLabel">waiting</span></div>
     </div>
