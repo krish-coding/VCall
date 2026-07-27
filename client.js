@@ -105,6 +105,74 @@ function getOrientationAwareCaptureSize() {
     : { width: CAPTURE.width, height: CAPTURE.height };
 }
 
+// ---------------------------------------------------------------------
+// Outgoing video correction via canvas re-encode.
+//
+// The problem: what you see in your own local preview is always correctly
+// oriented — browsers guarantee that for on-screen display. But iOS
+// Safari doesn't reliably carry that same correction into the actual
+// WebRTC-encoded video it sends, so the raw camera track can arrive at
+// the other end sideways and/or still mirrored (front cameras are
+// physically mirrored at the sensor level; the correction is a display-
+// time fix, not always reflected in the transmitted bitstream).
+//
+// Fix: instead of sending the raw camera track, continuously redraw the
+// local <video> element (which is already correct) onto a hidden canvas,
+// and send THAT stream. The frames going out are then already-correct
+// pixels with no orientation metadata for any receiver to misinterpret.
+// ---------------------------------------------------------------------
+let captureCanvas = null;
+let captureCtx = null;
+let canvasStreamObj = null;
+let canvasDrawing = false;
+let canvasRafId = null;
+
+function syncCanvasSize() {
+  const w = els.localVideo.videoWidth || CAPTURE.width;
+  const h = els.localVideo.videoHeight || CAPTURE.height;
+  if (captureCanvas.width !== w || captureCanvas.height !== h) {
+    captureCanvas.width = w;
+    captureCanvas.height = h;
+  }
+}
+
+function drawCanvasFrame() {
+  if (!canvasDrawing) return;
+  if (els.localVideo.readyState >= 2 && els.localVideo.videoWidth) {
+    syncCanvasSize();
+    captureCtx.drawImage(els.localVideo, 0, 0, captureCanvas.width, captureCanvas.height);
+  }
+  canvasRafId = requestAnimationFrame(drawCanvasFrame);
+}
+
+// Returns the video track that should actually be sent to the peer.
+// Call once, when the peer connection is being set up.
+function getOutgoingVideoTrack() {
+  if (!captureCanvas) {
+    captureCanvas = document.createElement('canvas');
+    captureCanvas.style.position = 'fixed';
+    captureCanvas.style.left = '-9999px'; // never visible, just a draw target
+    document.body.appendChild(captureCanvas);
+    captureCtx = captureCanvas.getContext('2d', { alpha: false });
+  }
+  syncCanvasSize();
+  if (!canvasDrawing) {
+    canvasDrawing = true;
+    drawCanvasFrame();
+  }
+  if (!canvasStreamObj) {
+    canvasStreamObj = captureCanvas.captureStream(CAPTURE.fps);
+  }
+  return canvasStreamObj.getVideoTracks()[0];
+}
+
+function stopCanvasCapture() {
+  canvasDrawing = false;
+  if (canvasRafId) cancelAnimationFrame(canvasRafId);
+  canvasRafId = null;
+  canvasStreamObj = null; // force a fresh capture stream on the next call
+}
+
 const CONFIG = {
   // Your deployed signaling server (Render). Update this if you redeploy
   // to a different host.
@@ -259,7 +327,13 @@ async function ensurePeerConnection() {
 
   pc = new RTCPeerConnection({ iceServers: CONFIG.iceServers });
 
-  localStream.getTracks().forEach((track) => pc.addTrack(track, localStream));
+  localStream.getTracks().forEach((track) => {
+    if (track.kind === 'video') {
+      pc.addTrack(getOutgoingVideoTrack(), localStream);
+    } else {
+      pc.addTrack(track, localStream);
+    }
+  });
 
   pc.onicecandidate = (e) => {
     if (e.candidate) wsSend({ type: 'ice-candidate', candidate: e.candidate });
@@ -807,11 +881,12 @@ async function switchCamera() {
     });
     const newTrack = newStream.getVideoTracks()[0];
 
-    // Swap the track actually being sent to the other peer, if in a call.
-    if (pc) {
-      const sender = pc.getSenders().find((s) => s.track && s.track.kind === 'video');
-      if (sender) await sender.replaceTrack(newTrack);
-    }
+    // No sender.replaceTrack() needed here — the peer connection's video
+    // sender always stays on the canvas-corrected track (see
+    // getOutgoingVideoTrack), which automatically reflects whatever
+    // camera is currently playing in els.localVideo once we reassign it
+    // below. Only the raw camera track (used for local preview + as the
+    // canvas's draw source) needs swapping.
 
     if (oldTrack) localStream.removeTrack(oldTrack);
     localStream.addTrack(newTrack);
@@ -847,10 +922,6 @@ async function switchCamera() {
         });
         const restoredTrack = restored.getVideoTracks()[0];
         if (oldTrack) localStream.removeTrack(oldTrack); // drop the dead track
-        if (pc) {
-          const sender = pc.getSenders().find((s) => s.track && s.track.kind === 'video');
-          if (sender) await sender.replaceTrack(restoredTrack);
-        }
         localStream.addTrack(restoredTrack);
         els.localVideo.srcObject = localStream;
         updateMirrorState();
@@ -1077,6 +1148,7 @@ function leaveCall(bannerMessage) {
   manuallyLeft = true;
   if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
   if (statsTimer) clearInterval(statsTimer);
+  stopCanvasCapture();
   if (pc) { pc.close(); pc = null; }
   if (ws) { ws.close(); ws = null; }
   if (localStream) { localStream.getTracks().forEach((t) => t.stop()); localStream = null; }
