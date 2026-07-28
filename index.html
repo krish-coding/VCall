@@ -82,19 +82,20 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    height: 100%;
   }
   /* The remote video's container adapts to the actual incoming video's
      aspect ratio (portrait from a phone → tall container, landscape from
      a laptop → wide container) instead of forcing 4/3 which squashes
      portrait video into a horizontal shape. */
   .video-wrap.remote-wrap {
-    aspect-ratio: auto;
-    min-height: 200px;
+    height: 100%;
+    width: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
   }
-  video { width: 100%; height: auto; max-height: 100%; object-fit: contain; display: block; background: #000; }
+  video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
   #localVideo.mirrored { transform: scaleX(-1); }
   .label {
     position: absolute; bottom: 6px; left: 8px;

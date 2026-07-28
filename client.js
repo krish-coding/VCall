@@ -358,20 +358,7 @@ async function ensurePeerConnection() {
     els.remoteVideo.srcObject = e.streams[0];
   };
 
-  // Update the remote video container's aspect ratio to match the actual
-  // incoming video dimensions — portrait phone video gets a tall container,
-  // landscape laptop video gets a wide container. Without this, the fixed
-  // container shape either squashes or letter-boxes the video incorrectly.
-  els.remoteVideo.addEventListener('resize', () => {
-    const w = els.remoteVideo.videoWidth;
-    const h = els.remoteVideo.videoHeight;
-    if (w && h) {
-      const remoteWrap = document.getElementById('remoteWrap');
-      if (remoteWrap) {
-        remoteWrap.style.aspectRatio = `${w} / ${h}`;
-      }
-    }
-  });
+  // We let object-fit: contain handle aspect ratio dynamically in CSS.
 
   pc.oniceconnectionstatechange = () => {
     const state = pc.iceConnectionState;
@@ -855,6 +842,10 @@ async function getLocalMedia() {
   };
   localStream = await navigator.mediaDevices.getUserMedia(constraints);
   els.localVideo.srcObject = localStream;
+  await new Promise(r => {
+    if (els.localVideo.videoWidth) r();
+    else els.localVideo.onloadedmetadata = r;
+  });
   updateMirrorState();
   detectMultipleCameras();
 }
@@ -919,6 +910,10 @@ async function switchCamera() {
     if (oldTrack) localStream.removeTrack(oldTrack);
     localStream.addTrack(newTrack);
     els.localVideo.srcObject = localStream;
+    await new Promise(r => {
+      if (els.localVideo.videoWidth) r();
+      else els.localVideo.onloadedmetadata = r;
+    });
 
     facingMode = newFacingMode;
     updateMirrorState();
