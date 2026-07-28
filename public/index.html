@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>VCall 2.0 - Fast 1-on-1 Video Calling</title>
+  
+  <!-- Load Google Fonts -->
+  
+  <!-- Load Material Icons for buttons -->
+  
+<style>
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+
+body {
+  background-color: #0d0d12;
+  color: #fff;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* --- Lobby UI --- */
+#lobby-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  width: 100vw;
+  background: radial-gradient(circle at center, #1f1f2e 0%, #0d0d12 100%);
+}
+
+.lobby-card {
+  background: rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(20px);
+  padding: 40px;
+  border-radius: 20px;
+  text-align: center;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+  width: 90%;
+  max-width: 400px;
+}
+
+.lobby-card h1 {
+  font-size: 2.5rem;
+  margin-bottom: 10px;
+  background: -webkit-linear-gradient(#fff, #a3a3c2);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.lobby-card p {
+  color: #a3a3c2;
+  margin-bottom: 30px;
+}
+
+#room-input {
+  width: 100%;
+  padding: 15px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.2);
+  color: #fff;
+  font-size: 1rem;
+  margin-bottom: 20px;
+  outline: none;
+  transition: border 0.3s ease;
+}
+
+#room-input:focus {
+  border-color: #6366f1;
+}
+
+#join-btn {
+  width: 100%;
+  padding: 15px;
+  border-radius: 10px;
+  border: none;
+  background: #6366f1;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.3s ease, transform 0.1s ease;
+}
+
+#join-btn:hover {
+  background: #4f46e5;
+}
+#join-btn:active {
+  transform: scale(0.98);
+}
+
+/* --- Call UI --- */
+#call-container {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  background: #000;
+}
+
+/* Remote Video fills the screen */
+#remote-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: scaleX(-1);
+}
+
+/* Local Video Picture-in-Picture style */
+#local-video {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  width: 140px;
+  height: 200px;
+  object-fit: contain;
+  background: #000;
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+  border: 2px solid rgba(255, 255, 255, 0.1);
+  z-index: 10;
+  transition: all 0.3s ease;
+  transform: scaleX(-1);
+}
+
+/* Control Bar */
+#control-bar {
+  position: absolute;
+  bottom: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 15px;
+  background: rgba(30, 30, 30, 0.6);
+  backdrop-filter: blur(15px);
+  padding: 15px 25px;
+  border-radius: 40px;
+  z-index: 20;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: opacity 0.3s ease;
+}
+
+.control-btn {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.control-btn:hover {
+  background: rgba(255, 255, 255, 0.25);
+  transform: translateY(-2px);
+}
+
+.control-btn.active-off {
+  background: #ef4444;
+  color: #fff;
+}
+
+.control-btn.active-off:hover {
+  background: #dc2626;
+}
+
+.control-btn.end-call {
+  background: #ef4444;
+}
+.control-btn.end-call:hover {
+  background: #dc2626;
+}
+
+.control-btn .material-icons {
+  font-size: 24px;
+}
+
+/* --- Chat Overlay --- */
+#chat-overlay {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 350px;
+  background: rgba(15, 15, 20, 0.85);
+  backdrop-filter: blur(20px);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(-100%);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+#chat-overlay.open {
+  transform: translateX(0);
+}
+
+.chat-header {
+  padding: 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.chat-header h3 {
+  font-weight: 600;
+  font-size: 1.1rem;
+}
+
+#close-chat-btn {
+  background: transparent;
+  border: none;
+  color: #fff;
+  cursor: pointer;
+  opacity: 0.7;
+  transition: opacity 0.2s ease;
+}
+
+#close-chat-btn:hover {
+  opacity: 1;
+}
+
+#chat-messages {
+  flex: 1;
+  padding: 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.message {
+  max-width: 80%;
+  padding: 10px 15px;
+  border-radius: 15px;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  word-wrap: break-word;
+}
+
+.message.self {
+  align-self: flex-end;
+  background: #6366f1;
+  border-bottom-right-radius: 4px;
+}
+
+.message.remote {
+  align-self: flex-start;
+  background: rgba(255, 255, 255, 0.1);
+  border-bottom-left-radius: 4px;
+}
+
+.chat-input-area {
+  padding: 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  gap: 10px;
+}
+
+#chat-input {
+  flex: 1;
+  padding: 12px 15px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.3);
+  color: #fff;
+  font-size: 0.95rem;
+  outline: none;
+}
+#chat-input:focus {
+  border-color: #6366f1;
+}
+
+#send-msg-btn {
+  background: #6366f1;
+  border: none;
+  color: #fff;
+  width: 45px;
+  height: 45px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+#send-msg-btn:hover {
+  background: #4f46e5;
+}
+#send-msg-btn .material-icons {
+  font-size: 20px;
+  margin-left: 4px; /* offset for visual center */
+}
+
+/* --- Notification Overlay --- */
+#notification-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(8px);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.notification-card {
+  background: rgba(30, 30, 30, 0.95);
+  padding: 40px 60px;
+  border-radius: 20px;
+  text-align: center;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+
+@keyframes popIn {
+  from { transform: scale(0.8); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+/* Responsive adjustments for mobile */
+@media (max-width: 600px) {
+  #local-video {
+    width: 100px;
+    height: 140px;
+    top: max(10px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+  }
+  
+  #control-bar {
+    bottom: max(60px, env(safe-area-inset-bottom));
+    padding: 10px 15px;
+    gap: 10px;
+  }
+  
+  .control-btn {
+    width: 40px;
+    height: 40px;
+  }
+  
+  .control-btn .material-icons {
+    font-size: 20px;
+  }
+  
+  #chat-overlay {
+    width: 100%;
+  }
+}
+
+</style>
+</head>
+<body>
+
+  <!-- Lobby Screen -->
+  <div id="lobby-container">
+    <div class="lobby-card">
+      <h1>VCall 2.0</h1>
+      <p>Fast, lightweight video calling.</p>
+      <input type="text" id="room-input" placeholder="Enter Room Name" autocomplete="off">
+      <button id="join-btn">Join Call</button>
+    </div>
+  </div>
+
+  <!-- Call Screen -->
+  <div id="call-container" class="hidden">
+    <!-- Remote Video (Full Screen) -->
+    <video id="remote-video" autoplay playsinline></video>
+    
+    <!-- Local Video (Picture-in-Picture Style) -->
+    <video id="local-video" autoplay playsinline muted></video>
+
+    <!-- Chat Overlay -->
+    <div id="chat-overlay" class="hidden">
+      <div class="chat-header">
+        <h3>Chat</h3>
+        <button id="close-chat-btn"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+      </div>
+      <div id="chat-messages"></div>
+      <div class="chat-input-area">
+        <input type="text" id="chat-input" placeholder="Type a message..." autocomplete="off">
+        <button id="send-msg-btn"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg></button>
+      </div>
+    </div>
+
+    <!-- Notification Overlay -->
+    <div id="notification-overlay" class="hidden">
+      <div class="notification-card">
+        <svg viewBox="0 0 24 24" width="48" height="48" style="color: #ef4444; margin-bottom: 10px;" fill="currentColor"><path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08c-.18-.17-.29-.42-.29-.7 0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.52-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28-.79-.74-1.69-1.36-2.67-1.85-.33-.16-.56-.5-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"/></svg>
+        <h2 id="notification-text">Call Ended</h2>
+      </div>
+    </div>
+
+    <!-- Control Bar -->
+    <div id="control-bar">
+      <button id="mute-btn" class="control-btn" title="Mute Audio"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg></button>
+      <button id="video-btn" class="control-btn" title="Turn Off Camera"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg></button>
+      <button id="switch-cam-btn" class="control-btn" title="Switch Camera"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 9V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v2M4 15v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2M9 22l-4-4 4-4M15 2l4 4-4 4"/></svg></button>
+      <button id="chat-btn" class="control-btn" title="Toggle Chat"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></button>
+      <button id="pip-btn" class="control-btn" title="Picture-in-Picture"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><rect x="12" y="11" width="8" height="5" rx="1" ry="1"/></svg></button>
+      <button id="fullscreen-btn" class="control-btn" title="Fullscreen"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></button>
+      <button id="end-btn" class="control-btn end-call" title="End Call"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08c-.18-.17-.29-.42-.29-.7 0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.52-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28-.79-.74-1.69-1.36-2.67-1.85-.33-.16-.56-.5-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"/></svg></button>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  
+  
+<script src="/socket.io/socket.io.js"></script>
+<script>
+// If you host the frontend on Vercel/GitHub Pages, put your Render URL here:
+// Example: const BACKEND_URL = 'https://your-app.onrender.com';
+const BACKEND_URL = ''; // Leave blank to connect to self 
+const socket = BACKEND_URL ? io(BACKEND_URL) : io();
+
+// DOM Elements
+const lobbyContainer = document.getElementById('lobby-container');
+const callContainer = document.getElementById('call-container');
+const roomInput = document.getElementById('room-input');
+const joinBtn = document.getElementById('join-btn');
+
+const localVideo = document.getElementById('local-video');
+const remoteVideo = document.getElementById('remote-video');
+
+const muteBtn = document.getElementById('mute-btn');
+const videoBtn = document.getElementById('video-btn');
+const switchCamBtn = document.getElementById('switch-cam-btn');
+const chatBtn = document.getElementById('chat-btn');
+const pipBtn = document.getElementById('pip-btn');
+const fullscreenBtn = document.getElementById('fullscreen-btn');
+const endBtn = document.getElementById('end-btn');
+
+const chatOverlay = document.getElementById('chat-overlay');
+const closeChatBtn = document.getElementById('close-chat-btn');
+const chatMessages = document.getElementById('chat-messages');
+const chatInput = document.getElementById('chat-input');
+const sendMsgBtn = document.getElementById('send-msg-btn');
+
+const notificationOverlay = document.getElementById('notification-overlay');
+const notificationText = document.getElementById('notification-text');
+
+let localStream;
+let peerConnection;
+let roomId;
+const userId = Math.random().toString(36).substring(7);
+
+// State
+let isAudioMuted = false;
+let isVideoOff = false;
+let currentVideoDeviceId = null;
+let videoDevices = [];
+
+// WebRTC Configuration using free Google STUN servers
+const rtcConfig = {
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' }
+  ]
+};
+
+// --- Initialization & Media ---
+
+async function initMedia(deviceId = null) {
+  try {
+    const constraints = {
+      audio: true,
+      video: deviceId ? { deviceId: { exact: deviceId }, width: { ideal: 1280 } } : { facingMode: 'user', width: { ideal: 1280 } }
+    };
+    
+    localStream = await navigator.mediaDevices.getUserMedia(constraints);
+    localVideo.srcObject = localStream;
+
+    // Get list of cameras for switching later
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    videoDevices = devices.filter(d => d.kind === 'videoinput');
+    
+    // Store current device ID
+    if (!currentVideoDeviceId && localStream.getVideoTracks().length > 0) {
+      currentVideoDeviceId = localStream.getVideoTracks()[0].getSettings().deviceId;
+    }
+
+    return true;
+  } catch (err) {
+    console.error('Error accessing media devices.', err);
+    alert('Could not access camera/microphone. Please allow permissions.');
+    return false;
+  }
+}
+
+joinBtn.addEventListener('click', async () => {
+  roomId = roomInput.value.trim();
+  if (!roomId) return alert('Please enter a room name');
+
+  const mediaReady = await initMedia();
+  if (!mediaReady) return;
+
+  // UI transition
+  lobbyContainer.classList.add('hidden');
+  callContainer.classList.remove('hidden');
+
+  // Connect to room via Socket
+  socket.emit('join-room', roomId, userId);
+});
+
+// --- WebRTC Logic ---
+
+function createPeerConnection() {
+  peerConnection = new RTCPeerConnection(rtcConfig);
+
+  // Add local stream tracks to PC
+  localStream.getTracks().forEach(track => {
+    peerConnection.addTrack(track, localStream);
+  });
+
+  // Handle incoming tracks
+  peerConnection.ontrack = (event) => {
+    remoteVideo.srcObject = event.streams[0];
+  };
+
+  // Handle ICE candidates
+  peerConnection.onicecandidate = (event) => {
+    if (event.candidate) {
+      socket.emit('ice-candidate', event.candidate, roomId);
+    }
+  };
+}
+
+// Socket events for WebRTC signaling
+socket.on('user-connected', async (newUserId) => {
+  console.log('User connected:', newUserId);
+  // We are the caller (existing user in room)
+  createPeerConnection();
+  
+  const offer = await peerConnection.createOffer();
+  await peerConnection.setLocalDescription(offer);
+  
+  socket.emit('offer', offer);
+});
+
+socket.on('offer', async (offer, senderId) => {
+  // We are the receiver
+  if (!peerConnection) createPeerConnection();
+  
+  await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
+  const answer = await peerConnection.createAnswer();
+  await peerConnection.setLocalDescription(answer);
+  
+  socket.emit('answer', answer);
+});
+
+socket.on('answer', async (answer, senderId) => {
+  await peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
+});
+
+socket.on('ice-candidate', async (candidate, senderId) => {
+  try {
+    if (peerConnection) {
+      await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
+    }
+  } catch (e) {
+    console.error('Error adding received ice candidate', e);
+  }
+});
+
+socket.on('user-disconnected', (disconnectedUserId) => {
+  console.log('User disconnected', disconnectedUserId);
+  remoteVideo.srcObject = null;
+  if (peerConnection) {
+    peerConnection.close();
+    peerConnection = null;
+  }
+  
+  // Show notification and exit the call
+  notificationText.innerText = "The other person left the call.";
+  notificationOverlay.classList.remove('hidden');
+  setTimeout(() => window.location.reload(), 3000);
+});
+
+// --- Controls Logic ---
+
+muteBtn.addEventListener('click', () => {
+  isAudioMuted = !isAudioMuted;
+  localStream.getAudioTracks()[0].enabled = !isAudioMuted;
+  muteBtn.classList.toggle('active-off', isAudioMuted);
+  muteBtn.innerHTML = isAudioMuted ? '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23M12 19v4M8 23h8"/></svg>' : '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg>';
+});
+
+videoBtn.addEventListener('click', () => {
+  isVideoOff = !isVideoOff;
+  localStream.getVideoTracks()[0].enabled = !isVideoOff;
+  videoBtn.classList.toggle('active-off', isVideoOff);
+  videoBtn.innerHTML = isVideoOff ? '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2m5.66 0H14a2 2 0 0 1 2 2v3.34l1 1L23 7v10"/><line x1="1" y1="1" x2="23" y2="23"/></svg>' : '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>';
+});
+
+switchCamBtn.addEventListener('click', async () => {
+  if (videoDevices.length < 2) return alert('Only one camera found.');
+  
+  // Find the next camera in the list
+  let currentIndex = videoDevices.findIndex(d => d.deviceId === currentVideoDeviceId);
+  let nextIndex = (currentIndex + 1) % videoDevices.length;
+  currentVideoDeviceId = videoDevices[nextIndex].deviceId;
+
+  // Stop old video track
+  const oldVideoTrack = localStream.getVideoTracks()[0];
+  oldVideoTrack.stop();
+
+  // Get new stream with new camera
+  const newStream = await navigator.mediaDevices.getUserMedia({
+    video: { deviceId: { exact: currentVideoDeviceId } }
+  });
+  
+  const newVideoTrack = newStream.getVideoTracks()[0];
+  
+  // Replace track in local stream and peer connection
+  localStream.removeTrack(oldVideoTrack);
+  localStream.addTrack(newVideoTrack);
+  localVideo.srcObject = localStream;
+
+  if (peerConnection) {
+    const sender = peerConnection.getSenders().find(s => s.track.kind === 'video');
+    if (sender) {
+      sender.replaceTrack(newVideoTrack);
+    }
+  }
+
+  // Preserve video off state
+  newVideoTrack.enabled = !isVideoOff;
+});
+
+fullscreenBtn.addEventListener('click', () => {
+  if (!document.fullscreenElement) {
+    callContainer.requestFullscreen().catch(err => {
+      console.error(`Error attempting to enable fullscreen: ${err.message}`);
+    });
+    fullscreenBtn.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></svg>';
+  } else {
+    document.exitFullscreen();
+    fullscreenBtn.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>';
+  }
+});
+
+pipBtn.addEventListener('click', async () => {
+  if (remoteVideo !== document.pictureInPictureElement) {
+    try {
+      await remoteVideo.requestPictureInPicture();
+    } catch (error) {
+      console.error('Failed to enter PiP mode:', error);
+      alert('Picture-in-Picture is not supported in this browser.');
+    }
+  } else {
+    document.exitPictureInPicture();
+  }
+});
+
+endBtn.addEventListener('click', () => {
+  notificationText.innerText = "Call Ended";
+  notificationOverlay.classList.remove('hidden');
+  setTimeout(() => window.location.reload(), 1500);
+});
+
+// --- Chat Logic ---
+
+chatBtn.addEventListener('click', () => {
+  chatOverlay.classList.remove('hidden');
+  // Small delay to allow display:block to apply before transform transition
+  setTimeout(() => chatOverlay.classList.add('open'), 10);
+});
+
+closeChatBtn.addEventListener('click', () => {
+  chatOverlay.classList.remove('open');
+  setTimeout(() => chatOverlay.classList.add('hidden'), 300); // match css transition
+});
+
+function appendMessage(text, type) {
+  const msgEl = document.createElement('div');
+  msgEl.classList.add('message', type);
+  msgEl.innerText = text;
+  chatMessages.appendChild(msgEl);
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+sendMsgBtn.addEventListener('click', sendMsg);
+chatInput.addEventListener('keypress', (e) => {
+  if (e.key === 'Enter') sendMsg();
+});
+
+function sendMsg() {
+  const text = chatInput.value.trim();
+  if (!text) return;
+  
+  socket.emit('chat-message', text);
+  appendMessage(text, 'self');
+  chatInput.value = '';
+}
+
+socket.on('chat-message', (data) => {
+  appendMessage(data.text, 'remote');
+  // Auto open chat if it's hidden and a new message arrives
+  if (!chatOverlay.classList.contains('open')) {
+    chatBtn.click();
+  }
+});
+
+</script>
+</body>
+</html>

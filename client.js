@@ -850,7 +850,6 @@ async function getLocalMedia() {
     video: {
       facingMode: { ideal: facingMode },
       width: { ideal: dims.width },
-      height: { ideal: dims.height },
       frameRate: { ideal: CAPTURE.fps, max: CAPTURE.fps },
     },
   };
@@ -905,7 +904,6 @@ async function switchCamera() {
       video: {
         facingMode: { exact: newFacingMode },
         width: { ideal: switchDims.width },
-        height: { ideal: switchDims.height },
         frameRate: { ideal: CAPTURE.fps, max: CAPTURE.fps },
       },
     });
@@ -946,7 +944,6 @@ async function switchCamera() {
           video: {
             facingMode: { ideal: facingMode },
             width: { ideal: restoreDims.width },
-            height: { ideal: restoreDims.height },
             frameRate: { ideal: CAPTURE.fps, max: CAPTURE.fps },
           },
         });
