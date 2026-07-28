@@ -82,7 +82,6 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    height: 100%;
   }
   /* The remote video's container adapts to the actual incoming video's
      aspect ratio (portrait from a phone → tall container, landscape from
@@ -95,7 +94,9 @@
     align-items: center;
     justify-content: center;
   }
-  video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
+  video { width: 100%; height: auto; max-height: 100%; object-fit: contain; display: block; background: #000; }
+  #remoteVideo { height: 100%; }
+  #localVideo { object-fit: cover; }
   #localVideo.mirrored { transform: scaleX(-1); }
   .label {
     position: absolute; bottom: 6px; left: 8px;
